@@ -1,0 +1,395 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vendor invoice approval</title>
+<meta name="claude:search" content="A working accounts payable demo app in a blue and white SAP Fiori style. You capture vendor invoices, approve or reject them with a four-eyes check, post payment runs, maintain vendors and run an aging report by key date. It has a blue shell bar, tabs, summary cards, an aging bar chart, data tables and dialogs.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a shipped enterprise app, calm and exact, in the blue-and-white of a finance back office
+   IDEA: the accounts payable clerk's worklist, from captured invoice to paid
+   PICTURE: the worklist itself, under a live aging bar chart drawn in blues
+   COLOUR and TYPE: royal blue shell and accents on white, pale blue ground; status colours only on status chips; Inter
+   LAYOUT: shell bar, tab bar, then each view: title, figures, tools, table */
+:root{color-scheme:light;--bg:#f2f7fd;--card:#fff;--ink:#0f2747;--mute:#4d6584;--line:#dce7f4;--line2:#b3c7e0;--blue:#0b5cd5;--blue2:#0847a8;--blue3:#e7f0fd;--sel:#e3eefc;
+--okB:#e4f4e8;--okF:#1e6b34;--waB:#fff3d6;--waF:#7a4100;--erB:#fde8e7;--erF:#a3201a;--neB:#eef2f7;--neF:#4a5868}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+button,input,select,textarea{font:inherit;color:inherit}button{cursor:pointer}
+:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.btn{height:40px;padding:0 16px;border-radius:8px;border:1px solid var(--line2);background:#fff;color:var(--blue2);font-weight:600;white-space:nowrap}
+.btn:hover:not(:disabled){background:var(--blue3)}.btn:disabled{opacity:.4;cursor:not-allowed}
+.pri{background:var(--blue);border-color:var(--blue);color:#fff}.pri:hover:not(:disabled){background:var(--blue2)}
+.dng{background:#b3261e;border-color:#b3261e;color:#fff}.dng:hover:not(:disabled){background:#8f1d17}
+.lnk{border:none;background:none;color:var(--blue);font-weight:600;padding:0 8px;height:40px}
+.chip{display:inline-block;padding:2px 9px;border-radius:6px;font-size:12px;font-weight:600;white-space:nowrap}
+.c-ok{background:var(--okB);color:var(--okF)}.c-wa{background:var(--waB);color:var(--waF)}.c-er{background:var(--erB);color:var(--erF)}.c-ne{background:var(--neB);color:var(--neF)}.c-bl{background:var(--blue3);color:var(--blue2)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px}
+.f{display:flex;flex-direction:column;gap:5px}.f label{font-size:13px;color:var(--mute);font-weight:500}
+.f input,.f select,.f textarea{height:42px;padding:0 12px;border:1px solid var(--line2);border-radius:8px;background:#fff;font-size:16px}
+.f textarea{height:96px;padding:10px 12px;resize:vertical}.f input:focus,.f select:focus,.f textarea:focus{border-color:var(--blue);outline:2px solid var(--blue3)}
+.req{color:#c0392b}.note{font-size:13px;color:var(--mute);margin:0}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.shell{background:var(--blue);color:#fff;display:flex;align-items:center;gap:12px;padding:0 max(2vw,14px);height:58px;position:sticky;top:0;z-index:6}
+.logo{width:34px;height:34px;border-radius:9px;background:#fff;color:var(--blue);display:grid;place-items:center;font-weight:800;font-size:13px}
+.shell .ttl{font-weight:600;font-size:17px}.shell .sp{flex:1}
+.who{display:flex;align-items:center;gap:8px;font-size:13px}
+.who select{height:36px;border-radius:7px;border:1px solid rgba(255,255,255,.5);background:var(--blue2);color:#fff;padding:0 6px}
+.who .av{width:32px;height:32px;border-radius:50%;background:#fff;color:var(--blue);display:grid;place-items:center;font-weight:700;font-size:12px}
+.shell .rst{background:transparent;border:1px solid rgba(255,255,255,.55);color:#fff;border-radius:7px;height:36px;padding:0 12px;font-size:13px;font-weight:500}
+.tabs{background:#fff;border-bottom:1px solid var(--line);display:flex;gap:4px;padding:0 max(2vw,14px);overflow-x:auto;position:sticky;top:58px;z-index:5}
+.tabs a{flex:none;padding:14px 14px 12px;color:var(--mute);text-decoration:none;font-weight:600;font-size:14px;border-bottom:3px solid transparent}
+.tabs a[aria-current=page]{color:var(--blue);border-bottom-color:var(--blue)}
+.tabs a .cnt{margin-left:6px;background:var(--blue3);color:var(--blue2);border-radius:10px;padding:1px 7px;font-size:12px}
+@media(max-width:640px){.who label,.shell .rst{display:none}.shell .ttl{font-size:15px}}
+</style>
+<header class="shell">
+  <div class="logo" aria-hidden="true">AP</div>
+  <div class="ttl">Accounts payable</div>
+  <div class="sp"></div>
+  <div class="who"><div class="av" id="av">FM</div><label for="user">Signed in as</label>
+    <select id="user"><option>FIN_MANAGER</option><option>AP_CLERK</option></select></div>
+  <button class="rst" id="reset">Reset demo</button>
+</header>
+<nav class="tabs" aria-label="Sections">
+  <a href="#invoices" data-tab="invoices">Invoices<span class="cnt" id="tc1"></span></a>
+  <a href="#payments" data-tab="payments">Payments<span class="cnt" id="tc2"></span></a>
+  <a href="#vendors" data-tab="vendors">Vendors</a>
+  <a href="#aging" data-tab="aging">Aging report</a>
+</nav>
+
+<style>
+.view{max-width:1320px;margin:0 auto;padding:24px max(2vw,14px) 64px;display:flex;flex-direction:column;gap:18px}
+.head{display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px}
+.head h1{margin:0;font-size:clamp(24px,3vw,32px);line-height:1.1;text-wrap:balance}
+.head p{margin:4px 0 0;color:var(--mute)}.head .sp{flex:1}
+.top{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:16px}
+.kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.kpi{padding:16px 18px;border-top:4px solid var(--blue);border-radius:12px}.kpi .l{font-size:13px;color:var(--mute);font-weight:500}.kpi .v{font-size:clamp(22px,2.4vw,28px);font-weight:700;margin-top:2px;font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--blue2)}.kpi .s{font-size:13px;color:var(--mute)}
+.kpi.hot{border-top-color:#b3261e}.kpi.hot .v{color:#a3201a}
+.chart{padding:16px 18px;display:flex;flex-direction:column;gap:8px}.chart h2{margin:0;font-size:15px}
+.bar{width:100%;color:inherit;display:grid;grid-template-columns:70px minmax(0,1fr) 112px;align-items:center;gap:10px;font-size:13px;background:none;border:none;padding:3px 0;text-align:left;border-radius:6px}
+.bar:hover{background:var(--blue3)}.bar .tr{height:22px;background:var(--blue3);border-radius:5px;overflow:hidden}.bar .fl{display:block;height:100%;border-radius:5px;transition:width .4s}
+.bar .am{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}.bar.on .tr{outline:2px solid var(--blue2);outline-offset:1px}
+@media(max-width:900px){.top{grid-template-columns:minmax(0,1fr)}}
+.filters{padding:14px 18px;display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end}.filters .f{flex:1 1 170px}
+.tbl{overflow:hidden}
+.tbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:12px 16px;border-bottom:1px solid var(--line);background:#fafcff}
+.tbar h2{margin:0;font-size:16px;margin-right:auto}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{font-size:13px;font-weight:600;color:var(--blue2);text-align:left;padding:10px 12px;border-bottom:2px solid var(--line);white-space:nowrap;background:#f7faff}
+th button{border:none;background:none;color:inherit;font-weight:600;padding:0}
+td{padding:11px 12px;border-bottom:1px solid var(--line);vertical-align:middle}
+tbody tr.clk{cursor:pointer}tbody tr.clk:hover td{background:#f5f9ff}tbody tr.s td{background:var(--sel)}
+tfoot td{font-weight:700;background:#f7faff;border-top:2px solid var(--line)}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.v2{font-size:12px;color:var(--mute)}
+input[type=checkbox]{width:18px;height:18px;accent-color:var(--blue)}
+.empty{padding:36px 16px;text-align:center;color:var(--mute)}
+@media(max-width:700px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding:10px 12px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8.5em;text-align:start;background:none}.stack td::before{content:attr(data-l);float:inline-start;width:8em;margin-inline-start:-8.5em;color:var(--mute)}.stack td.n{text-align:start}.stack tfoot td:empty{display:none}}
+</style>
+
+<main id="v-invoices" class="view">
+  <div class="head">
+    <div><h1>Vendor invoices</h1><p>Capture, approve and pay supplier invoices. Sample data, aged as of 11 Dec 2026.</p></div>
+    <div class="sp"></div><button class="btn pri" id="newBtn">Create invoice</button>
+  </div>
+  <div class="top">
+    <div class="kpis" id="kpis"></div>
+    <section class="card chart" aria-labelledby="chT"><h2 id="chT">Open liability by aging bucket (ZAR)</h2><p class="note" style="margin-top:-6px">Click a bar to filter the list</p><div id="bars"></div></section>
+  </div>
+  <section class="card filters" aria-label="Filters">
+    <div class="f"><label for="q">Search</label><input id="q" placeholder="Invoice no. or vendor"></div>
+    <div class="f"><label for="fv">Vendor</label><select id="fv"></select></div>
+    <div class="f"><label for="fs">Status</label><select id="fs"><option>All</option><option>Open</option><option>Approved</option><option>Rejected</option><option>Paid</option></select></div>
+    <div class="f"><label for="fa">Aging bucket</label><select id="fa"><option>All</option><option>Not due</option><option>1-30</option><option>31-60</option><option>61-90</option><option>90+</option><option>Closed</option></select></div>
+    <button class="lnk" id="clr">Clear filters</button>
+  </section>
+  <section class="card tbl" aria-labelledby="cnt">
+    <div class="tbar"><h2 id="cnt">Vendor invoices</h2>
+      <button class="btn" id="aApprove" disabled>Approve</button><button class="btn" id="aReject" disabled>Reject</button>
+      <button class="btn" id="aPay" disabled>Pay</button><button class="btn" id="aDel" disabled>Delete</button></div>
+    <div class="scroll"><table class="stack">
+      <thead><tr><th><input type="checkbox" id="all" aria-label="Select all"></th><th><button data-sort="no">Invoice no.</button></th><th><button data-sort="ven">Vendor</button></th><th>Co. code</th><th><button data-sort="due">Due date</button></th><th class="n"><button data-sort="amt">Gross amount</button></th><th>Status</th><th>Aging</th><th class="n"><button data-sort="days">Days overdue</button></th></tr></thead>
+      <tbody id="rows"></tbody></table></div>
+    <div class="empty" id="empty" hidden>No invoices match these filters.</div>
+  </section>
+  <p class="note">Mirrors the ZFI Invoice Approval ABAP project: CDS view ZC_FI_Invoice, behaviour ZR_FI_Invoice, OData V4 service ZUI_FI_INVOICE_O4. Changes are saved in this browser only.</p>
+</main>
+
+<style>
+.dh{padding:20px 22px;display:flex;flex-direction:column;gap:16px;border-top:4px solid var(--blue)}
+.dh .r1{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start}.dh h1{margin:0;font-size:clamp(24px,3vw,30px);line-height:1.1}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-left:auto}
+.figs,.grid4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px 20px}
+.figs .l,.grid4 .l{font-size:13px;color:var(--mute);font-weight:500}.figs .v{font-size:20px;font-weight:700;font-variant-numeric:tabular-nums;color:var(--blue2)}
+.sec{padding:20px 22px}.sec h2{margin:0 0 14px;font-size:17px;color:var(--blue2)}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+.bk{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}.bk div{padding:12px 4px;text-align:center;border-radius:8px;background:var(--blue3);color:var(--blue2);font-weight:600;font-size:14px}.bk .on{background:var(--blue);color:#fff}
+.hist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}.hist li{display:grid;grid-template-columns:110px minmax(0,1fr);gap:10px;font-size:14px}.hist .t{color:var(--mute);font-size:13px;white-space:nowrap}
+.crumb{display:flex;gap:8px;font-size:14px;color:var(--mute)}.crumb a{color:var(--blue);font-weight:600;text-decoration:none}
+@media(max-width:800px){.figs,.grid4{grid-template-columns:repeat(2,minmax(0,1fr))}.two{grid-template-columns:minmax(0,1fr)}}
+</style>
+<main id="v-detail" class="view" hidden></main>
+
+<main id="v-payments" class="view" hidden>
+  <div class="head"><div><h1>Payments</h1><p>Approved invoices wait here until a payment run pays them. Only FIN_MANAGER can post a run.</p></div></div>
+  <section class="card tbl" aria-labelledby="rpT">
+    <div class="tbar"><h2 id="rpT">Ready to pay</h2>
+      <div class="f" style="flex-direction:row;align-items:center;gap:8px"><label for="payDate">Payment date</label><input id="payDate" type="date" style="height:40px"></div>
+      <button class="btn pri" id="runBtn" disabled>Post payment run</button></div>
+    <div class="scroll"><table class="stack"><thead><tr><th><input type="checkbox" id="pAll" aria-label="Select all ready to pay"></th><th>Invoice no.</th><th>Vendor</th><th>Due date</th><th class="n">Amount</th><th>Approved by</th></tr></thead><tbody id="pRows"></tbody><tfoot id="pFoot"></tfoot></table></div>
+    <div class="empty" id="pEmpty" hidden>Nothing to pay. Approve invoices on the Invoices tab first.</div>
+  </section>
+  <section class="card tbl" aria-labelledby="hpT">
+    <div class="tbar"><h2 id="hpT">Payment runs</h2></div>
+    <div class="scroll"><table class="stack"><thead><tr><th>Run</th><th>Payment date</th><th>Posted by</th><th>Invoices</th><th class="n">Total</th></tr></thead><tbody id="hRows"></tbody></table></div>
+    <div class="empty" id="hEmpty" hidden>No payment runs posted yet.</div>
+  </section>
+</main>
+
+<main id="v-vendors" class="view" hidden>
+  <div class="head"><div><h1>Vendors</h1><p>Payment terms set the due date of new invoices. Blocked vendors cannot be invoiced.</p></div><div class="sp"></div><button class="btn pri" id="addVen">Add vendor</button></div>
+  <section class="card tbl"><div class="scroll"><table class="stack"><thead><tr><th>Vendor</th><th>Name</th><th>Country</th><th>Currency</th><th class="n">Terms</th><th class="n">Open invoices</th><th class="n">Open amount</th><th>Status</th><th></th></tr></thead><tbody id="vRows"></tbody></table></div></section>
+</main>
+
+<main id="v-aging" class="view" hidden>
+  <div class="head"><div><h1>AP aging report</h1><p>Open liabilities per vendor on a key date, like report ZFI_R_AP_AGING. Invoices paid after the key date still count as open on it.</p></div></div>
+  <section class="card filters" aria-label="Report settings">
+    <div class="f"><label for="kd">Key date</label><input id="kd" type="date"></div>
+    <div class="f"><label for="kcc">Company code</label><select id="kcc"><option value="All">All</option><option>1000</option><option>2000</option></select></div>
+    <div style="display:flex;gap:8px"><button class="btn" id="csv">Copy as CSV</button></div>
+  </section>
+  <section class="card tbl"><div class="scroll"><table class="stack"><thead><tr><th>Vendor</th><th>Currency</th><th class="n">Not due</th><th class="n">1-30</th><th class="n">31-60</th><th class="n">61-90</th><th class="n">Over 90</th><th class="n">Total open</th></tr></thead><tbody id="aRows"></tbody><tfoot id="aFoot"></tfoot></table></div>
+  <div class="empty" id="aEmpty" hidden>No open items on this key date.</div></section>
+</main>
+
+<style>
+.ovl{position:fixed;inset:0;background:rgba(8,40,90,.45);display:grid;place-items:center;padding:16px;z-index:20}
+.dlg{width:min(620px,100%);max-height:calc(100vh - 32px);overflow:auto;padding:24px;display:flex;flex-direction:column;gap:16px;border-top:5px solid var(--blue)}
+.dlg h2{margin:0;font-size:20px;color:var(--blue2)}.dlg .sub{color:var(--mute);margin-top:-10px}
+.g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}@media(max-width:520px){.g2{grid-template-columns:minmax(0,1fr)}}
+.errs{background:var(--erB);color:var(--erF);border-radius:8px;padding:10px 14px 10px 30px;font-size:14px;margin:0}
+.dlg .ft{display:flex;justify-content:flex-end;gap:10px}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);max-width:min(680px,calc(100% - 24px));display:flex;align-items:center;gap:14px;padding:12px 14px 12px 16px;border-radius:10px;font-size:14px;font-weight:500;z-index:30;box-shadow:0 8px 28px rgba(8,40,90,.25);animation:up .25s ease-out}
+.toast.ok{background:var(--blue2);color:#fff}.toast.err{background:#b3261e;color:#fff}
+.toast button{border:1px solid rgba(255,255,255,.6);background:transparent;color:#fff;border-radius:6px;height:32px;padding:0 10px;font-weight:600}
+@keyframes up{from{transform:translate(-50%,12px);opacity:0}}
+</style>
+<div id="ovl" class="ovl" hidden></div>
+<div id="toast" class="toast" role="status" hidden><span id="tMsg"></span><button id="tUndo" hidden>Undo</button></div>
+
+<script>
+{
+const TODAY='2026-12-11',KEY='zfi-invoice-demo-v2',OLD='zfi-invoice-demo-v1';
+const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const ms=s=>{const p=s.split('-');return Date.UTC(+p[0],p[1]-1,+p[2])};
+const addD=(s,n)=>new Date(ms(s)+n*864e5).toISOString().slice(0,10);
+const fd=s=>{if(!s)return'–';const d=new Date(ms(s));return String(d.getUTCDate()).padStart(2,'0')+' '+MON[d.getUTCMonth()]+' '+d.getUTCFullYear()};
+const fa=n=>Number(n).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const stamp=()=>{const d=new Date();return d.getDate()+' '+MON[d.getMonth()]+', '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
+const plural=(n,w)=>n+' '+w+(n===1?'':'s');
+const seedVendors=()=>({V1000:{name:'Cape Office Supplies (Pty) Ltd',country:'ZA',terms:30,cur:'ZAR',blocked:false},V1001:{name:'Joburg Logistics (Pty) Ltd',country:'ZA',terms:60,cur:'ZAR',blocked:false},V1002:{name:'Durban Steel Works',country:'ZA',terms:45,cur:'ZAR',blocked:false},V2000:{name:'Euro Software GmbH',country:'DE',terms:30,cur:'EUR',blocked:false},V3000:{name:'Atlantic Consulting LLC',country:'US',terms:30,cur:'USD',blocked:true}});
+function seed(){const V=seedVendors();const mk=(id,no,vid,cc,inv,amt,status,x)=>Object.assign({id,no,vid,cc,inv,due:addD(inv,V[vid].terms),amt,cur:V[vid].cur,status,createdBy:'AP_CLERK',approvedBy:'',approvedAt:'',reason:'',payRun:'',payDate:'',hist:[{t:'Captured',by:'AP_CLERK',what:'Invoice captured'}]},x||{});
+  return{v:2,user:'FIN_MANAGER',next:11,nextRun:2,vendors:V,
+  payments:[{id:'PAY-0001',date:'2026-07-08',by:'FIN_MANAGER',ids:[2],tot:{ZAR:33000}}],
+  rows:[mk(1,'DSW-1010','V1002','1000','2026-07-14',61000,'Open'),mk(2,'DSW-0990','V1002','1000','2026-05-25',33000,'Paid',{approvedBy:'FIN_MANAGER',payRun:'PAY-0001',payDate:'2026-07-08'}),mk(3,'DSW-1009','V1002','1000','2026-09-02',254000,'Open'),mk(4,'JL-77455','V1001','1000','2026-08-23',19870,'Approved',{approvedBy:'FIN_MANAGER'}),mk(5,'ESG-2026-090','V2000','2000','2026-09-22',990,'Rejected',{reason:'Price does not match purchase order'}),mk(6,'ESG-2026-098','V2000','2000','2026-09-27',1750,'Approved',{approvedBy:'FIN_MANAGER'}),mk(7,'INV-2026-0002','V1000','1000','2026-10-27',8300.5,'Open'),mk(8,'ESG-2026-114','V2000','2000','2026-11-01',4200,'Open'),mk(9,'INV-2026-0001','V1000','1000','2026-12-06',12500,'Open'),mk(10,'JL-77812','V1001','1000','2026-11-21',45200,'Open')]}}
+let S=seed();
+try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.v===2)S=s;else{const o=JSON.parse(localStorage.getItem(OLD));if(o&&Array.isArray(o.rows)){S.rows=o.rows.map(r=>Object.assign({payRun:'',payDate:r.status==='Paid'?TODAY:''},r));S.next=o.next||S.next;S.user=o.user||S.user}}}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+let sel=new Set(),psel=new Set(),sort={k:'due',asc:true},tab='invoices',detailId=null,editing=false,undoSnap=null;
+const $=id=>document.getElementById(id);
+const V=id=>S.vendors[id]||{name:id,terms:30,cur:'ZAR'};
+const closed=r=>r.status==='Paid'||r.status==='Rejected';
+const days=(r,k)=>Math.round((ms(k||TODAY)-ms(r.due))/864e5);
+const bkt=d=>d<=0?'Not due':d<=30?'1-30':d<=60?'31-60':d<=90?'61-90':'90+';
+const bucket=r=>closed(r)?'Closed':bkt(days(r));
+const stC=s=>s==='Open'?'c-wa':s==='Rejected'?'c-er':s==='Paid'?'c-bl':'c-ok';
+const agC=b=>b==='Closed'?'c-ne':b==='Not due'?'c-ok':b==='1-30'?'c-wa':'c-er';
+const BLUES={'Not due':'#8fb8f0','1-30':'#4f8fe6','31-60':'#0b5cd5','61-90':'#0847a8','90+':'#052f73'};
+const find=id=>S.rows.find(r=>r.id===id);
+const log=(r,what)=>r.hist.unshift({t:stamp(),by:S.user,what});
+
+function toast(kind,text,undo){const t=$('toast');t.className='toast '+kind;$('tMsg').textContent=text;$('tUndo').hidden=!undo;t.hidden=false;clearTimeout(toast.h);toast.h=setTimeout(()=>t.hidden=true,undo?7000:4500)}
+function change(fn,msg){const snap=JSON.stringify(S);if(fn()===false)return;undoSnap=snap;sel.clear();psel.clear();save();render();toast('ok',msg,true)}
+$('tUndo').onclick=()=>{if(!undoSnap)return;S=JSON.parse(undoSnap);undoSnap=null;save();editing=false;render();toast('ok','Undone.')};
+const deny=t=>{toast('err',t);return false};
+
+/* ---- business rules, mirroring the RAP behaviour ---- */
+const approve=L=>change(()=>{const own=L.filter(r=>r.createdBy===S.user);if(own.length)return deny('Segregation of duties: you cannot approve an invoice you captured ('+own.map(r=>r.no).join(', ')+').');
+  L.forEach(r=>{r.status='Approved';r.approvedBy=S.user;r.approvedAt=stamp();log(r,'Approved')})},plural(L.length,'invoice')+' approved by '+S.user+'.');
+const reject=(L,why)=>change(()=>L.forEach(r=>{r.status='Rejected';r.reason=why;log(r,'Rejected: '+why)}),plural(L.length,'invoice')+' rejected.');
+const del=L=>change(()=>{const ids=new Set(L.map(r=>r.id));S.rows=S.rows.filter(r=>!ids.has(r.id))},plural(L.length,'invoice')+' deleted.');
+function payRun(L,date){if(S.user!=='FIN_MANAGER'){deny('Only FIN_MANAGER can post a payment run.');return}
+  if(!date){deny('Enter a payment date.');return}
+  const id='PAY-'+String(S.nextRun).padStart(4,'0');
+  change(()=>{const tot={};L.forEach(r=>{r.status='Paid';r.payRun=id;r.payDate=date;tot[r.cur]=(tot[r.cur]||0)+r.amt;log(r,'Paid in '+id+' on '+fd(date))});
+    S.payments.unshift({id,date,by:S.user,ids:L.map(r=>r.id),tot});S.nextRun++},'Payment run '+id+' posted: '+plural(L.length,'invoice')+' paid.')}
+function validate(c,selfId){const e=[],v=S.vendors[c.vid],amt=parseFloat(c.amt);
+  if(!c.no.trim())e.push('Invoice no. is required.');
+  if(!c.vid)e.push('Vendor is required.');else if(!v)e.push('Vendor '+c.vid+' does not exist.');else if(v.blocked)e.push('Vendor '+c.vid+' is blocked for payment.');
+  if(c.no.trim()&&c.vid&&S.rows.some(r=>r.id!==selfId&&r.vid===c.vid&&r.no.toLowerCase()===c.no.trim().toLowerCase()))e.push('Invoice '+c.no.trim()+' already exists for vendor '+c.vid+'.');
+  if(!c.inv)e.push('Invoice date is required.');else if(c.inv>TODAY)e.push('Invoice date cannot be in the future.');
+  if(!(amt>0))e.push('Gross amount must be greater than zero.');return e}
+
+/* ---- invoices ---- */
+function filtered(){const q=$('q').value.trim().toLowerCase(),fv=$('fv').value,fs=$('fs').value,fb=$('fa').value;
+  const L=S.rows.filter(r=>(!q||r.no.toLowerCase().includes(q)||V(r.vid).name.toLowerCase().includes(q))&&(fv==='All'||r.vid===fv)&&(fs==='All'||r.status===fs)&&(fb==='All'||bucket(r)===fb));
+  const key={no:r=>r.no,ven:r=>V(r.vid).name,due:r=>r.due,amt:r=>r.amt,days:r=>closed(r)?-1e9:days(r)}[sort.k];
+  return L.sort((a,b)=>{const x=key(a),y=key(b);return(x<y?-1:x>y?1:0)*(sort.asc?1:-1)})}
+const picked=()=>filtered().filter(r=>sel.has(r.id));
+function renderInvoices(){
+  const open=S.rows.filter(r=>!closed(r)),sum=(c,L)=>L.filter(r=>r.cur===c).reduce((a,r)=>a+r.amt,0),over=open.filter(r=>bucket(r)==='90+'&&r.cur==='ZAR');
+  $('kpis').innerHTML=[['Awaiting approval',S.rows.filter(r=>r.status==='Open').length,'invoices with status Open',''],['Overdue',open.filter(r=>days(r)>0).length,'past due, not yet paid','hot'],['Open liability (ZAR)',fa(sum('ZAR',open)),'plus EUR '+fa(sum('EUR',open))+(sum('USD',open)?' and USD '+fa(sum('USD',open)):''),''],['Over 90 days (ZAR)',fa(over.reduce((a,r)=>a+r.amt,0)),plural(over.length,'invoice'),'hot']]
+    .map(k=>`<div class="card kpi ${k[3]}"><div class="l">${k[0]}</div><div class="v">${k[1]}</div><div class="s">${k[2]}</div></div>`).join('');
+  const bs=['Not due','1-30','31-60','61-90','90+'],tot=bs.map(b=>open.filter(r=>r.cur==='ZAR'&&bucket(r)===b).reduce((a,r)=>a+r.amt,0)),mx=Math.max(1,...tot),fb=$('fa').value;
+  $('bars').innerHTML=bs.map((b,i)=>`<button class="bar${fb===b?' on':''}" data-b="${b}" aria-label="Filter by ${b}, ZAR ${fa(tot[i])}"><span>${b}</span><span class="tr"><span class="fl" style="width:${(tot[i]/mx*100).toFixed(1)}%;background:${BLUES[b]}"></span></span><span class="am">${fa(tot[i])}</span></button>`).join('');
+  const L=filtered();[...sel].forEach(id=>{if(!L.some(r=>r.id===id))sel.delete(id)});
+  $('cnt').textContent='Vendor invoices ('+L.length+')';$('empty').hidden=L.length>0;
+  $('rows').innerHTML=L.map(r=>{const b=bucket(r),d=closed(r)?0:days(r),dc=b==='Closed'?'color:var(--mute)':d>30?'color:var(--erF);font-weight:700':d>0?'color:var(--waF);font-weight:700':'color:var(--okF)';
+    return `<tr data-id="${r.id}" class="clk${sel.has(r.id)?' s':''}"><td><input type="checkbox" data-ck="${r.id}" ${sel.has(r.id)?'checked':''} aria-label="Select ${esc(r.no)}"></td><td><b style="color:var(--blue2)">${esc(r.no)}</b></td><td>${esc(V(r.vid).name)}<div class="v2">${esc(r.vid)}</div></td><td>${esc(r.cc)}</td><td>${fd(r.due)}</td><td class="n">${fa(r.amt)} ${esc(r.cur)}</td><td><span class="chip ${stC(r.status)}">${r.status}</span></td><td><span class="chip ${agC(b)}">${b}</span></td><td class="n" style="${dc}">${d<0?'−'+(-d):d}</td></tr>`}).join('');
+  $('all').checked=L.length>0&&L.every(r=>sel.has(r.id));
+  const P=L.filter(r=>sel.has(r.id)),allO=P.length&&P.every(r=>r.status==='Open'),allA=P.length&&P.every(r=>r.status==='Approved');
+  $('aApprove').disabled=!allO;$('aReject').disabled=!allO;$('aDel').disabled=!allO;$('aPay').disabled=!allA;
+  document.querySelectorAll('[data-sort]').forEach(b=>{const on=b.dataset.sort===sort.k;b.textContent=b.textContent.replace(/ [▲▼]$/,'')+(on?(sort.asc?' ▲':' ▼'):'');b.closest('th').setAttribute('aria-sort',on?(sort.asc?'ascending':'descending'):'none')});
+}
+
+/* ---- detail ---- */
+function renderDetail(){const r=find(detailId);if(!r){location.hash='invoices';return}
+  const b=bucket(r),d=closed(r)?0:days(r),isO=r.status==='Open',isA=r.status==='Approved',v=V(r.vid);
+  const fld=(l,val)=>`<div><div class="l">${l}</div><div class="v">${val}</div></div>`;
+  $('v-detail').innerHTML=`<nav class="crumb" aria-label="Breadcrumb"><a href="#invoices">Vendor invoices</a><span>/</span><span>${esc(r.no)}</span></nav>
+  <section class="card dh"><div class="r1"><div><h1>${esc(r.no)}</h1><div style="color:var(--mute)">${esc(v.name)} · ${esc(r.vid)}</div><div style="display:flex;gap:6px;margin-top:8px"><span class="chip ${stC(r.status)}">${r.status}</span><span class="chip ${agC(b)}">${b==='Closed'||b==='Not due'?b:b+' days overdue'}</span></div></div>
+  <div class="acts"><button class="btn pri" data-a="approve" ${isO?'':'disabled'}>Approve</button><button class="btn" data-a="reject" ${isO?'':'disabled'}>Reject</button><button class="btn" data-a="pay" ${isA?'':'disabled'} title="Available after approval">Pay</button><button class="btn" data-a="edit" ${isO&&!editing?'':'disabled'}>Edit</button><button class="btn" data-a="del" ${isO?'':'disabled'}>Delete</button></div></div>
+  <div class="figs">${fld('Gross amount',fa(r.amt)+' '+esc(r.cur))}${fld('Due date',fd(r.due))}${fld('Days overdue',d<0?'−'+(-d):d)}${fld('Company code',esc(r.cc))}</div></section>
+  <section class="card sec"><h2>Invoice</h2>${editing?`<form id="ef" novalidate style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;align-items:end">
+    <div class="f"><label for="eNo">Invoice no. <span class="req">*</span></label><input id="eNo" maxlength="16" value="${esc(r.no)}"></div>
+    <div class="f"><label for="eAmt">Gross amount (${esc(r.cur)}) <span class="req">*</span></label><input id="eAmt" type="number" step="0.01" min="0" value="${r.amt}"></div>
+    <div class="f"><label for="eInv">Invoice date <span class="req">*</span></label><input id="eInv" type="date" value="${r.inv}"></div>
+    <div style="display:flex;gap:8px"><button class="btn pri" type="submit">Save</button><button class="btn" type="button" data-a="cancelEdit">Cancel</button></div></form><ul class="errs" id="eE" hidden style="margin-top:12px"></ul>`:
+  `<div class="grid4">${fld('Invoice no.',esc(r.no))}${fld('Vendor',esc(v.name)+' ('+esc(r.vid)+')')}${fld('Company code',esc(r.cc))}${fld('Gross amount',fa(r.amt)+' '+esc(r.cur))}${fld('Invoice date',fd(r.inv))}${fld('Payment terms',v.terms+' days')}${fld('Due date',fd(r.due))}${fld('Status',r.status)}</div>`}</section>
+  <section class="card sec"><h2>Aging</h2><div class="bk">${['Not due','1-30','31-60','61-90','90+'].map(x=>`<div class="${x===b?'on':''}">${x}</div>`).join('')}</div>
+  <p class="note" style="margin-top:12px">${closed(r)?'This invoice is '+r.status.toLowerCase()+', so it no longer counts towards open liabilities.':d>0?d+' days past the due date of '+fd(r.due)+'.':'Not due yet. Payment falls due on '+fd(r.due)+'.'}</p></section>
+  <div class="two"><section class="card sec"><h2>Approval and payment</h2><div class="grid4" style="grid-template-columns:repeat(2,minmax(0,1fr))">${fld('Captured by',esc(r.createdBy))}${fld('Approved by',esc(r.approvedBy||'–'))}${fld('Approved at',esc(r.approvedAt||'–'))}${fld('Rejection reason',r.reason?esc(r.reason):'–')}${fld('Payment run',r.payRun?`<a href="#payments">${esc(r.payRun)}</a>`:'–')}${fld('Paid on',fd(r.payDate))}</div></section>
+  <section class="card sec"><h2>History</h2><ul class="hist">${r.hist.map(h=>`<li><span class="t">${esc(h.t)}</span><span>${esc(h.what)} <span class="v2">by ${esc(h.by)}</span></span></li>`).join('')}</ul></section></div>`;
+  const ef=$('ef');if(ef)ef.onsubmit=e=>{e.preventDefault();const c={no:$('eNo').value,vid:r.vid,inv:$('eInv').value,amt:$('eAmt').value},er=validate(c,r.id);
+    if(er.length){const u=$('eE');u.innerHTML=er.map(x=>'<li>'+esc(x)+'</li>').join('');u.hidden=false;return}
+    change(()=>{r.no=c.no.trim();r.amt=parseFloat(c.amt);r.inv=c.inv;r.due=addD(c.inv,v.terms);editing=false;log(r,'Edited invoice no., amount or date')},'Changes saved. Due date recalculated from '+v.terms+'-day terms.')};
+}
+
+/* ---- payments ---- */
+function renderPayments(){const R=S.rows.filter(r=>r.status==='Approved').sort((a,b)=>a.due<b.due?-1:1);[...psel].forEach(id=>{if(!R.some(r=>r.id===id))psel.delete(id)});
+  $('pEmpty').hidden=R.length>0;
+  $('pRows').innerHTML=R.map(r=>`<tr class="${psel.has(r.id)?'s':''}"><td><input type="checkbox" data-pk="${r.id}" ${psel.has(r.id)?'checked':''} aria-label="Select ${esc(r.no)}"></td><td><a href="#invoice-${r.id}" style="color:var(--blue2);font-weight:700;text-decoration:none">${esc(r.no)}</a></td><td>${esc(V(r.vid).name)}</td><td>${fd(r.due)}</td><td class="n">${fa(r.amt)} ${esc(r.cur)}</td><td>${esc(r.approvedBy)}</td></tr>`).join('');
+  const P=R.filter(r=>psel.has(r.id)),tot={};P.forEach(r=>tot[r.cur]=(tot[r.cur]||0)+r.amt);
+  $('pFoot').innerHTML=P.length?`<tr><td></td><td>Selected</td><td>${plural(P.length,'invoice')}</td><td></td><td class="n">${Object.entries(tot).map(([c,a])=>fa(a)+' '+c).join('<br>')}</td><td></td></tr>`:'';
+  $('pAll').checked=R.length>0&&P.length===R.length;$('runBtn').disabled=!P.length;if(!$('payDate').value)$('payDate').value=TODAY;
+  $('hEmpty').hidden=S.payments.length>0;
+  $('hRows').innerHTML=S.payments.map(p=>`<tr><td><b style="color:var(--blue2)">${esc(p.id)}</b></td><td>${fd(p.date)}</td><td>${esc(p.by)}</td><td>${p.ids.map(id=>{const r=find(id);return r?`<a href="#invoice-${id}" style="color:var(--blue)">${esc(r.no)}</a>`:'deleted'}).join(', ')}</td><td class="n">${Object.entries(p.tot).map(([c,a])=>fa(a)+' '+esc(c)).join('<br>')}</td></tr>`).join('');
+}
+
+/* ---- vendors ---- */
+function renderVendors(){$('vRows').innerHTML=Object.entries(S.vendors).map(([id,v])=>{const o=S.rows.filter(r=>r.vid===id&&!closed(r));
+  return `<tr><td><b style="color:var(--blue2)">${esc(id)}</b></td><td>${esc(v.name)}</td><td>${esc(v.country)}</td><td>${esc(v.cur)}</td><td class="n">${v.terms} days</td><td class="n">${o.length}</td><td class="n">${fa(o.reduce((a,r)=>a+r.amt,0))} ${esc(v.cur)}</td><td><span class="chip ${v.blocked?'c-er':'c-ok'}">${v.blocked?'Blocked':'Active'}</span></td><td><button class="btn" data-ve="${esc(id)}" style="height:34px">Edit</button></td></tr>`}).join('')}
+function vendorDlg(id){const v=id?S.vendors[id]:{name:'',country:'ZA',terms:30,cur:'ZAR',blocked:false};
+  dialog(`<h2>${id?'Edit vendor '+esc(id):'Add vendor'}</h2><div class="sub">${id?'New terms apply to invoices captured from now on.':'Vendor numbers look like V4000.'}</div>
+  <div class="g2"><div class="f"><label for="vId">Vendor no. <span class="req">*</span></label><input id="vId" maxlength="5" value="${esc(id||'')}" ${id?'readonly':''} placeholder="V4000"></div>
+  <div class="f"><label for="vNm">Name <span class="req">*</span></label><input id="vNm" maxlength="80" value="${esc(v.name)}"></div>
+  <div class="f"><label for="vCo">Country</label><input id="vCo" maxlength="2" value="${esc(v.country)}"></div>
+  <div class="f"><label for="vCu">Currency</label><select id="vCu">${['ZAR','EUR','USD','GBP'].map(c=>`<option ${c===v.cur?'selected':''}>${c}</option>`).join('')}</select></div>
+  <div class="f"><label for="vTe">Payment terms (days) <span class="req">*</span></label><input id="vTe" type="number" min="0" max="365" value="${v.terms}"></div>
+  <div class="f"><label for="vBl">Payment block</label><label style="display:flex;align-items:center;gap:8px;height:42px;color:var(--ink);font-size:15px"><input id="vBl" type="checkbox" ${v.blocked?'checked':''}> Blocked for invoices and payment</label></div></div>
+  <ul class="errs" id="vE" hidden></ul><div class="ft"><button type="button" class="btn" data-x>Cancel</button><button class="btn pri">Save</button></div>`,()=>{
+    const nid=$('vId').value.trim().toUpperCase(),nm=$('vNm').value.trim(),te=parseInt($('vTe').value,10),e=[];
+    if(!id&&!/^V\d{4}$/.test(nid))e.push('Vendor no. must be V followed by 4 digits.');if(!id&&S.vendors[nid])e.push('Vendor '+nid+' already exists.');
+    if(!nm)e.push('Name is required.');if(!(te>=0&&te<=365))e.push('Payment terms must be between 0 and 365 days.');
+    if(e.length){const u=$('vE');u.innerHTML=e.map(x=>'<li>'+esc(x)+'</li>').join('');u.hidden=false;return}
+    const rec={name:nm,country:$('vCo').value.trim().toUpperCase(),cur:$('vCu').value,terms:te,blocked:$('vBl').checked};closeDlg();change(()=>{S.vendors[id||nid]=rec},'Vendor '+(id||nid)+' saved.');fillVendorFilter()})}
+
+/* ---- aging report ---- */
+function agingData(){const k=$('kd').value||TODAY,cc=$('kcc').value,M={};
+  S.rows.filter(r=>r.inv<=k&&(cc==='All'||r.cc===cc)&&(r.status==='Open'||r.status==='Approved'||(r.status==='Paid'&&r.payDate>k))).forEach(r=>{
+    const key=r.vid+'|'+r.cur,m=M[key]||(M[key]={vid:r.vid,cur:r.cur,b:{'Not due':0,'1-30':0,'31-60':0,'61-90':0,'90+':0},t:0});m.b[bkt(days(r,k))]+=r.amt;m.t+=r.amt});
+  return Object.values(M).sort((a,b)=>a.cur===b.cur?b.t-a.t:a.cur<b.cur?-1:1)}
+function renderAging(){if(!$('kd').value)$('kd').value=TODAY;const D=agingData(),B=['Not due','1-30','31-60','61-90','90+'];$('aEmpty').hidden=D.length>0;
+  $('aRows').innerHTML=D.map(m=>`<tr><td>${esc(V(m.vid).name)}<div class="v2">${esc(m.vid)}</div></td><td>${esc(m.cur)}</td>${B.map(b=>`<td class="n" style="${b!=='Not due'&&m.b[b]?'color:var(--erF)':''}">${m.b[b]?fa(m.b[b]):'–'}</td>`).join('')}<td class="n"><b>${fa(m.t)}</b></td></tr>`).join('');
+  const C={};D.forEach(m=>{const c=C[m.cur]||(C[m.cur]={b:{},t:0});B.forEach(b=>c.b[b]=(c.b[b]||0)+m.b[b]);c.t+=m.t});
+  $('aFoot').innerHTML=Object.entries(C).map(([cur,c])=>`<tr><td>Total ${esc(cur)}</td><td>${esc(cur)}</td>${B.map(b=>`<td class="n">${fa(c.b[b])}</td>`).join('')}<td class="n">${fa(c.t)}</td></tr>`).join('')}
+$('csv').onclick=()=>{const B=['Not due','1-30','31-60','61-90','90+'],q=s=>'"'+String(s).replace(/"/g,'""')+'"';
+  const txt=['Vendor,Name,Currency,'+B.join(',')+',Total'].concat(agingData().map(m=>[m.vid,q(V(m.vid).name),m.cur].concat(B.map(b=>m.b[b].toFixed(2)),m.t.toFixed(2)).join(','))).join('\n');
+  navigator.clipboard.writeText(txt).then(()=>toast('ok','Aging report copied as CSV. Paste it into Excel.'),()=>toast('err','Your browser blocked copying here.'))};
+
+/* ---- dialogs ---- */
+function dialog(html,onSubmit){const o=$('ovl');o.innerHTML=`<form class="card dlg" role="dialog" aria-modal="true" novalidate>${html}</form>`;o.hidden=false;const f=o.firstChild;
+  f.onsubmit=e=>{e.preventDefault();onSubmit(f)};f.querySelector('[data-x]').onclick=closeDlg;(f.querySelector('input:not([readonly]),textarea,select')||f).focus()}
+function closeDlg(){$('ovl').hidden=true;$('ovl').innerHTML=''}
+$('ovl').onclick=e=>{if(e.target.id==='ovl')closeDlg()};
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('ovl').hidden)closeDlg()});
+function rejectDlg(L){const one=L.length===1?L[0]:null;
+  dialog(`<h2>Reject ${one?'invoice':L.length+' invoices'}</h2><div class="sub">${one?esc(one.no)+' · '+esc(V(one.vid).name)+' · '+fa(one.amt)+' '+esc(one.cur):L.map(r=>esc(r.no)).join(', ')}</div>
+  <div class="f"><label for="rr">Rejection reason <span class="req">*</span></label><textarea id="rr" maxlength="80" placeholder="Price does not match purchase order"></textarea><div class="note" id="rrn">Saved on the invoice and shown to the AP clerk · 0 / 80</div></div>
+  <div class="ft"><button type="button" class="btn" data-x>Cancel</button><button class="btn dng">Reject</button></div>`,()=>{const v=$('rr').value.trim();if(!v){const n=$('rrn');n.textContent='Enter a rejection reason.';n.style.color='var(--erF)';return}closeDlg();reject(L,v)});
+  $('rr').oninput=()=>{const n=$('rrn');n.style.color='';n.textContent='Saved on the invoice and shown to the AP clerk · '+$('rr').value.length+' / 80'}}
+function payDlg(L){const tot={};L.forEach(r=>tot[r.cur]=(tot[r.cur]||0)+r.amt);
+  dialog(`<h2>Pay ${plural(L.length,'invoice')}</h2><div class="sub">${Object.entries(tot).map(([c,a])=>fa(a)+' '+esc(c)).join(' and ')}</div>
+  <div class="f"><label for="pd">Payment date <span class="req">*</span></label><input id="pd" type="date" value="${TODAY}"></div>
+  <div class="ft"><button type="button" class="btn" data-x>Cancel</button><button class="btn pri">Post payment run</button></div>`,()=>{const d=$('pd').value;closeDlg();payRun(L,d)})}
+function createDlg(){const opts=Object.entries(S.vendors).map(([k,v])=>`<option value="${esc(k)}">${esc(k)} ${esc(v.name)}${v.blocked?' (blocked)':''}</option>`).join('');
+  dialog(`<h2>Create vendor invoice</h2><div class="sub">Captured by ${S.user}. The due date comes from the vendor's payment terms.</div>
+  <div class="g2"><div class="f"><label for="cNo">Invoice no. <span class="req">*</span></label><input id="cNo" maxlength="16" placeholder="INV-2026-0003"></div>
+  <div class="f"><label for="cV">Vendor <span class="req">*</span></label><select id="cV"><option value="">Select a vendor</option>${opts}</select></div>
+  <div class="f"><label for="cCc">Company code <span class="req">*</span></label><select id="cCc"><option>1000</option><option>2000</option></select></div>
+  <div class="f"><label for="cD">Invoice date <span class="req">*</span></label><input id="cD" type="date" value="${TODAY}"></div>
+  <div class="f"><label for="cA" id="cAl">Gross amount <span class="req">*</span></label><input id="cA" type="number" step="0.01" min="0" placeholder="0.00"></div>
+  <div class="f"><label>Due date</label><div id="cDue" style="height:42px;display:flex;align-items:center;font-weight:600;color:var(--blue2)">Pick a vendor and a date</div></div></div>
+  <ul class="errs" id="cE" hidden></ul><div class="ft"><button type="button" class="btn" data-x>Cancel</button><button class="btn pri">Save</button></div>`,()=>{
+    const c={no:$('cNo').value,vid:$('cV').value,cc:$('cCc').value,inv:$('cD').value,amt:$('cA').value},er=validate(c);
+    if(er.length){const u=$('cE');u.innerHTML=er.map(x=>'<li>'+esc(x)+'</li>').join('');u.hidden=false;return}
+    const v=S.vendors[c.vid],r={id:S.next,no:c.no.trim(),vid:c.vid,cc:c.cc,inv:c.inv,due:addD(c.inv,v.terms),amt:parseFloat(c.amt),cur:v.cur,status:'Open',createdBy:S.user,approvedBy:'',approvedAt:'',reason:'',payRun:'',payDate:'',hist:[{t:stamp(),by:S.user,what:'Invoice captured'}]};
+    closeDlg();change(()=>{S.rows.push(r);S.next++},'Invoice '+r.no+' created by '+S.user+'. Due '+fd(r.due)+'.')});
+  const upd=()=>{const v=S.vendors[$('cV').value],d=$('cD').value;$('cAl').innerHTML='Gross amount'+(v?' ('+esc(v.cur)+')':'')+' <span class="req">*</span>';$('cDue').textContent=v&&d?fd(addD(d,v.terms))+' ('+v.terms+' days)':'Pick a vendor and a date'};
+  $('cV').onchange=upd;$('cD').oninput=upd}
+
+/* ---- routing and render ---- */
+const VIEWS=['invoices','payments','vendors','aging','detail'];
+function route(){const h=location.hash.slice(1),m=h.match(/^invoice-(\d+)$/);
+  if(m&&find(+m[1])){tab='detail';detailId=+m[1]}else{tab=['payments','vendors','aging'].includes(h)?h:'invoices';detailId=null}editing=false;render();scrollTo(0,0)}
+function render(){$('user').value=S.user;$('av').textContent=S.user==='FIN_MANAGER'?'FM':'AC';
+  VIEWS.forEach(v=>$('v-'+v).hidden=v!==tab);
+  document.querySelectorAll('[data-tab]').forEach(a=>a.toggleAttribute('aria-current',false)||(a.dataset.tab===(tab==='detail'?'invoices':tab)&&a.setAttribute('aria-current','page')));
+  $('tc1').textContent=S.rows.filter(r=>r.status==='Open').length;$('tc2').textContent=S.rows.filter(r=>r.status==='Approved').length;
+  ({invoices:renderInvoices,detail:renderDetail,payments:renderPayments,vendors:renderVendors,aging:renderAging})[tab]();
+  document.querySelectorAll('.stack td').forEach(c=>{const t=c.closest('table'),h=t.tHead&&t.tHead.rows[0].cells[c.cellIndex];c.dataset.l=h?h.textContent.replace(/ [▲▼]$/,''):''})}
+function fillVendorFilter(){const cur=$('fv').value||'All';$('fv').innerHTML='<option value="All">All</option>'+Object.entries(S.vendors).map(([k,v])=>`<option value="${esc(k)}">${esc(k)} ${esc(v.name)}</option>`).join('');$('fv').value=S.vendors[cur]?cur:'All'}
+window.addEventListener('hashchange',route);
+['q','fv','fs','fa'].forEach(id=>$(id).addEventListener('input',()=>{sel.clear();renderInvoices()}));
+$('clr').onclick=()=>{$('q').value='';['fv','fs','fa'].forEach(id=>$(id).value='All');sel.clear();renderInvoices()};
+$('bars').onclick=e=>{const b=e.target.closest('[data-b]');if(!b)return;$('fa').value=$('fa').value===b.dataset.b?'All':b.dataset.b;sel.clear();renderInvoices()};
+$('rows').onclick=e=>{const ck=e.target.closest('[data-ck]');if(ck){const id=+ck.dataset.ck;ck.checked?sel.add(id):sel.delete(id);renderInvoices();return}const tr=e.target.closest('tr[data-id]');if(tr)location.hash='invoice-'+tr.dataset.id};
+$('all').onchange=e=>{sel=new Set(e.target.checked?filtered().map(r=>r.id):[]);renderInvoices()};
+document.querySelectorAll('[data-sort]').forEach(b=>b.onclick=()=>{const k=b.dataset.sort;sort=sort.k===k?{k,asc:!sort.asc}:{k,asc:true};renderInvoices()});
+$('aApprove').onclick=()=>approve(picked());$('aReject').onclick=()=>rejectDlg(picked());$('aPay').onclick=()=>payDlg(picked());$('aDel').onclick=()=>del(picked());
+$('newBtn').onclick=createDlg;$('addVen').onclick=()=>vendorDlg(null);
+$('vRows').onclick=e=>{const b=e.target.closest('[data-ve]');if(b)vendorDlg(b.dataset.ve)};
+$('pRows').onclick=e=>{const ck=e.target.closest('[data-pk]');if(!ck)return;const id=+ck.dataset.pk;ck.checked?psel.add(id):psel.delete(id);renderPayments()};
+$('pAll').onchange=e=>{psel=new Set(e.target.checked?S.rows.filter(r=>r.status==='Approved').map(r=>r.id):[]);renderPayments()};
+$('runBtn').onclick=()=>payRun(S.rows.filter(r=>psel.has(r.id)),$('payDate').value);
+['kd','kcc'].forEach(id=>$(id).addEventListener('input',renderAging));
+$('user').onchange=e=>{S.user=e.target.value;save();render();toast('ok','Now signed in as '+S.user+'.')};
+$('reset').onclick=()=>{const u=S.user;S=seed();S.user=u;sel.clear();psel.clear();undoSnap=null;save();fillVendorFilter();location.hash='invoices';render();toast('ok','Demo data reset.')};
+$('v-detail').onclick=e=>{const a=e.target.closest('[data-a]');if(!a||a.disabled)return;const r=find(detailId);
+  ({approve:()=>approve([r]),reject:()=>rejectDlg([r]),pay:()=>payDlg([r]),edit:()=>{editing=true;renderDetail()},cancelEdit:()=>{editing=false;renderDetail()},del:()=>{del([r]);location.hash='invoices'}})[a.dataset.a]()};
+fillVendorFilter();route();
+}
+</script>
+</body>
+</html>
