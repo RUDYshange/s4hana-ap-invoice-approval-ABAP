@@ -1,14 +1,19 @@
-# Vendor Invoice Approval Demo
+# ZFI Invoice Approval & AP Aging — SAP S/4HANA ABAP Project
 
 Interactive browser demo for the ZFI invoice approval project.
 
 [Open the live demo](https://rudyshange.github.io/s4hana-ap-invoice-approval-ABAP/)
 
+[ZFI Invoice Approval Mockup.pdf](https://github.com/user-attachments/files/36214051/ZFI.Invoice.Approval.Mockup.pdf)
+
+
+
+
 The demo includes invoice capture, approval and rejection, payment runs, vendor maintenance, and an aging report. It uses sample data only; changes are stored in the current browser and are not connected to an SAP system or backend.
 
 The GitHub Pages workflow publishes `Vendor Invoice Approval.html` from the `main` branch.
 
-# ZFI Invoice Approval & AP Aging — SAP S/4HANA ABAP Project
+
 
 A portfolio project that combines **modern ABAP development** with **SAP Finance (FI-AP)** know-how.
 Accounts payable clerks capture vendor invoices, a finance manager approves or rejects them
