@@ -1,0 +1,14 @@
+projection;
+strict ( 2 );
+
+define behavior for ZC_FI_Invoice alias Invoice
+use etag
+{
+  use create;
+  use update;
+  use delete;
+
+  use action approve;
+  use action reject;
+  use action markPaid;
+}

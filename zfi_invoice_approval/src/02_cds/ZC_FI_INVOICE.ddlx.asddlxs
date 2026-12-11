@@ -1,0 +1,123 @@
+@Metadata.layer: #CUSTOMER
+@UI: {
+  headerInfo: {
+    typeName:       'Vendor Invoice',
+    typeNamePlural: 'Vendor Invoices',
+    title:          { type: #STANDARD, value: 'InvoiceNo' },
+    description:    { type: #STANDARD, value: 'VendorName' }
+  },
+  presentationVariant: [{ sortOrder: [{ by: 'DueDate', direction: #ASC }] }]
+}
+annotate entity ZC_FI_Invoice with
+{
+  @UI.facet: [
+    { id: 'Invoice',  purpose: #STANDARD, type: #IDENTIFICATION_REFERENCE,
+      label: 'Invoice', position: 10 },
+    { id: 'Aging',    purpose: #STANDARD, type: #FIELDGROUP_REFERENCE,
+      targetQualifier: 'Aging', label: 'Aging', position: 20 },
+    { id: 'Approval', purpose: #STANDARD, type: #FIELDGROUP_REFERENCE,
+      targetQualifier: 'Approval', label: 'Approval', position: 30 },
+    { id: 'Admin',    purpose: #STANDARD, type: #FIELDGROUP_REFERENCE,
+      targetQualifier: 'Admin', label: 'Administrative data', position: 40 }
+  ]
+
+  @UI.hidden: true
+  InvoiceUUID;
+
+  @UI: {
+    lineItem: [
+      { position: 10, importance: #HIGH },
+      { type: #FOR_ACTION, dataAction: 'approve',  label: 'Approve' },
+      { type: #FOR_ACTION, dataAction: 'reject',   label: 'Reject' },
+      { type: #FOR_ACTION, dataAction: 'markPaid', label: 'Mark as Paid' }
+    ],
+    identification: [
+      { position: 10 },
+      { type: #FOR_ACTION, dataAction: 'approve',  label: 'Approve' },
+      { type: #FOR_ACTION, dataAction: 'reject',   label: 'Reject' },
+      { type: #FOR_ACTION, dataAction: 'markPaid', label: 'Mark as Paid' }
+    ],
+    selectionField: [{ position: 10 }]
+  }
+  @EndUserText.label: 'Invoice No.'
+  InvoiceNo;
+
+  @UI: { lineItem: [{ position: 20, importance: #HIGH }],
+         identification: [{ position: 20 }],
+         selectionField: [{ position: 20 }] }
+  @EndUserText.label: 'Vendor'
+  VendorId;
+
+  @UI.hidden: true
+  VendorName;
+
+  @UI: { lineItem: [{ position: 30 }],
+         identification: [{ position: 30 }],
+         selectionField: [{ position: 30 }] }
+  @EndUserText.label: 'Company Code'
+  CompanyCode;
+
+  @UI: { lineItem: [{ position: 40 }],
+         identification: [{ position: 40 }] }
+  @EndUserText.label: 'Invoice Date'
+  InvoiceDate;
+
+  @UI: { lineItem: [{ position: 50, importance: #HIGH }],
+         identification: [{ position: 50 }] }
+  @EndUserText.label: 'Due Date'
+  DueDate;
+
+  @UI: { lineItem: [{ position: 60, importance: #HIGH }],
+         identification: [{ position: 60 }] }
+  @EndUserText.label: 'Gross Amount'
+  GrossAmount;
+
+  @UI: { lineItem: [{ position: 70, criticality: 'StatusCriticality', importance: #HIGH }],
+         identification: [{ position: 70, criticality: 'StatusCriticality' }],
+         selectionField: [{ position: 40 }] }
+  @EndUserText.label: 'Status'
+  Status;
+
+  @UI.hidden: true
+  StatusText;
+  @UI.hidden: true
+  StatusCriticality;
+
+  @UI: { lineItem: [{ position: 80, criticality: 'AgingCriticality', importance: #HIGH }],
+         fieldGroup: [{ qualifier: 'Aging', position: 10, criticality: 'AgingCriticality' }],
+         selectionField: [{ position: 50 }] }
+  @EndUserText.label: 'Aging Bucket'
+  AgingBucket;
+
+  @UI: { lineItem: [{ position: 90 }],
+         fieldGroup: [{ qualifier: 'Aging', position: 20 }] }
+  @EndUserText.label: 'Days Overdue'
+  DaysOverdue;
+
+  @UI.hidden: true
+  AgingCriticality;
+
+  @UI.fieldGroup: [{ qualifier: 'Approval', position: 10 }]
+  @EndUserText.label: 'Approved By'
+  ApprovedBy;
+
+  @UI.fieldGroup: [{ qualifier: 'Approval', position: 20 }]
+  @EndUserText.label: 'Approved At'
+  ApprovedAt;
+
+  @UI.fieldGroup: [{ qualifier: 'Approval', position: 30 }]
+  @EndUserText.label: 'Rejection Reason'
+  RejectionReason;
+
+  @UI.fieldGroup: [{ qualifier: 'Admin', position: 10 }]
+  CreatedBy;
+  @UI.fieldGroup: [{ qualifier: 'Admin', position: 20 }]
+  CreatedAt;
+  @UI.fieldGroup: [{ qualifier: 'Admin', position: 30 }]
+  LastChangedBy;
+  @UI.fieldGroup: [{ qualifier: 'Admin', position: 40 }]
+  LastChangedAt;
+
+  @UI.hidden: true
+  LocalLastChangedAt;
+}

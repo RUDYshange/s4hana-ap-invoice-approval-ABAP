@@ -1,0 +1,5 @@
+@EndUserText.label: 'FI Demo: Vendor Invoice Approval'
+define service ZUI_FI_INVOICE {
+  expose ZC_FI_Invoice as Invoice;
+  expose ZI_FI_Vendor  as Vendor;
+}

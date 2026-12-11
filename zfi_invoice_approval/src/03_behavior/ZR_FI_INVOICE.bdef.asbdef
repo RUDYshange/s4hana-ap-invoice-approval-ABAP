@@ -1,0 +1,57 @@
+managed implementation in class zbp_r_fi_invoice unique;
+strict ( 2 );
+
+define behavior for ZR_FI_Invoice alias Invoice
+persistent table zfi_invoice
+lock master
+authorization master ( global )
+etag master LocalLastChangedAt
+{
+  create;
+  update ( features : instance );
+  delete ( features : instance );
+
+  field ( numbering : managed, readonly ) InvoiceUUID;
+
+  field ( readonly )
+    Status, StatusText, StatusCriticality,
+    ApprovedBy, ApprovedAt, RejectionReason,
+    DaysOverdue, AgingBucket, AgingCriticality,
+    CreatedBy, CreatedAt, LastChangedBy, LastChangedAt, LocalLastChangedAt;
+
+  field ( mandatory ) InvoiceNo, VendorId, CompanyCode, InvoiceDate, GrossAmount, Currency;
+
+  // Workflow: Open -> Approved -> Paid, or Open -> Rejected
+  action ( features : instance ) approve  result [1] $self;
+  action ( features : instance ) reject   parameter ZA_FI_RejectReason result [1] $self;
+  action ( features : instance ) markPaid result [1] $self;
+
+  determination setInitialValues on modify { create; }
+  determination calcDueDate      on modify { create; field InvoiceDate, VendorId; }
+
+  validation validateVendor    on save { create; field VendorId; }
+  validation validateAmount    on save { create; field GrossAmount, Currency; }
+  validation validateDates     on save { create; field InvoiceDate, DueDate; }
+  validation validateDuplicate on save { create; field InvoiceNo, VendorId; }
+
+  mapping for zfi_invoice
+  {
+    InvoiceUUID        = invoice_uuid;
+    InvoiceNo          = invoice_no;
+    VendorId           = vendor_id;
+    CompanyCode        = company_code;
+    InvoiceDate        = invoice_date;
+    DueDate            = due_date;
+    GrossAmount        = gross_amount;
+    Currency           = currency;
+    Status             = status;
+    ApprovedBy         = approved_by;
+    ApprovedAt         = approved_at;
+    RejectionReason    = rejection_reason;
+    CreatedBy          = created_by;
+    CreatedAt          = created_at;
+    LastChangedBy      = last_changed_by;
+    LastChangedAt      = last_changed_at;
+    LocalLastChangedAt = local_last_changed_at;
+  }
+}
